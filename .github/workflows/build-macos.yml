@@ -1,0 +1,44 @@
+name: Build (macOS AU+VST3)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  macos:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Configure (Xcode generator)
+        run: cmake -S . -B build -G "Xcode"
+
+      - name: Build (Release)
+        run: cmake --build build --config Release
+
+      - name: Package unsigned .pkg
+        run: |
+          rm -rf pkgroot
+          mkdir -p "pkgroot/Library/Audio/Plug-Ins/VST3" \
+                   "pkgroot/Library/Audio/Plug-Ins/Components"
+          cp "build/Release/HappyAccident.vst3"      "pkgroot/Library/Audio/Plug-Ins/VST3/"
+          cp "build/Release/HappyAccident.component" "pkgroot/Library/Audio/Plug-Ins/Components/"
+          pkgbuild --root pkgroot \
+                   --identifier com.happyapps.happyaccident \
+                   --version 0.1.0 \
+                   --install-location / \
+                   HappyAccident.pkg
+
+      - name: Upload artifacts (AU/VST3 + .pkg)
+        uses: actions/upload-artifact@v4
+        with:
+          name: HappyAccident-macOS
+          path: |
+            build/Release/HappyAccident.vst3
+            build/Release/HappyAccident.component
+            HappyAccident.pkg
